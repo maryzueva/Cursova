@@ -21,7 +21,7 @@ Python 3.11 або новіший, Node.js 20 або новіший.
 py -m venv server/.venv
 .\server\.venv\Scripts\python.exe -m pip install -r server/requirements.txt
 npm.cmd --prefix web ci
-.\start-dev.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\start-dev.ps1
 ```
 
 Відкрий адресу, яку покаже Vite, зазвичай <http://localhost:5173/>.
