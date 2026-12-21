@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/radar-map/sea.schema.json",
+  "title": "Морська обстановка (Одеса): повідомлення /ws/sea",
+  "description": "Контракт між генератором server/sea і новим UI. Опис полів: server/sea/README.md.",
+  "oneOf": [
+    { "$ref": "#/$defs/ServerMessage" },
+    { "$ref": "#/$defs/ClientMessage" }
+  ],
+  "$defs": {
+    "Timestamp": { "type": "string", "format": "date-time" },
+    "Intensity": { "type": "number", "minimum": 0, "maximum": 1 },
+    "LatLon": {
+      "type": "object",
+      "required": ["lat", "lon"],
+      "properties": { "lat": { "type": "number" }, "lon": { "type": "number" } }
+    },
+    "Range": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+    "Analysis": {
+      "type": "object",
+      "required": ["cpa_km", "tcpa_min", "in_restricted_zone", "threat_level"],
+      "properties": {
+        "cpa_km": { "type": "number" },
+        "tcpa_min": { "type": "number" },
+        "cpa_span_km": { "$ref": "#/$defs/Range" },
+        "tcpa_span_min": { "$ref": "#/$defs/Range" },
+        "in_restricted_zone": { "type": "boolean" },
+        "threat_level": { "enum": ["none", "warning", "danger"] }
+      },
+      "additionalProperties": false
+    },
+    "Track": {
+      "type": "object",
+      "required": ["id", "layer", "aff", "kind", "kind_label", "lat", "lon", "hdg_deg", "spd_kn", "first_seen", "sensor", "bearing_deg", "range_km", "analysis"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "layer": { "enum": ["surface", "subsurface", "air", "ground"] },
+        "aff": { "enum": ["friend", "hostile", "neutral", "unknown"] },
+        "kind": { "enum": ["warship", "boat", "usv", "small", "patrol", "cargo", "tanker", "fishing", "submarine", "uuv", "mine", "bio", "fighter", "helicopter", "uav", "uav_recon", "sam", "truck", "apc", "car"] },
+        "kind_label": { "type": "string" },
+        "lat": { "type": "number" },
+        "lon": { "type": "number" },
+        "hdg_deg": { "type": "number", "minimum": 0, "maximum": 360 },
+        "spd_kn": { "type": "number", "minimum": 0 },
+        "first_seen": { "$ref": "#/$defs/Timestamp" },
+        "sensor": { "enum": ["radar", "sonar_active", "sonar_passive"] },
+        "bearing_deg": { "type": "number", "minimum": 0, "maximum": 360 },
+        "range_km": { "type": "number", "minimum": 0 },
+        "ais": { "type": "boolean" },
+        "depth_m": { "$ref": "#/$defs/Range" },
+        "alt_m": { "type": "number", "minimum": 0, "description": "Висота повітряної цілі, м (лише layer = air)" },
+        "range_span_km": { "$ref": "#/$defs/Range" },
+        "group": { "type": "string" },
+        "analysis": { "$ref": "#/$defs/Analysis" }
+      },
+      "additionalProperties": false
+    },
+    "Hello": {
+      "type": "object",
+      "required": ["type", "t", "version", "speed", "tick_s", "site", "zones", "kinds", "btr", "doppler", "lofar"],
+      "properties": {
+        "type": { "const": "hello" },
+        "t": { "$ref": "#/$defs/Timestamp" },
+        "version": { "const": 1 },
+        "speed": { "type": "number" },
+        "load": { "type": "integer", "minimum": 0, "maximum": 2000, "description": "скільки фонових цілей навантаження (?load=N); 0 — лише основний сценарій" },
+        "tick_s": { "type": "number" },
+        "site": {
+          "type": "object",
+          "required": ["radar", "sonar", "port", "ranges_km"],
+          "properties": {
+            "radar": { "$ref": "#/$defs/LatLon" },
+            "sonar": { "$ref": "#/$defs/LatLon" },
+            "port": { "$ref": "#/$defs/LatLon" },
+            "ranges_km": { "type": "array", "items": { "type": "number" } }
+          }
+        },
+        "zones": { "type": "object", "required": ["type", "features"] },
+        "environment": {
+          "type": "object",
+          "required": ["synthetic", "coastal_profile", "channel_section", "conditions"],
+          "properties": {
+            "synthetic": { "const": true },
+            "coastal_profile": { "type": "array", "items": { "$ref": "#/$defs/Range" } },
+            "channel_section": { "type": "array", "items": { "$ref": "#/$defs/Range" } },
+            "conditions": {
+              "type": "array",
+              "items": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number" } }
+            }
+          }
+        },
+        "kinds": { "type": "object", "additionalProperties": { "type": "string" } },
+        "btr": { "type": "object", "required": ["az0_deg", "step_deg", "bins", "row_s"] },
+        "doppler": { "type": "object", "required": ["vmax_ms", "bins", "col_s"] },
+        "lofar": { "type": "object", "required": ["fmax_hz", "bins", "row_s"] }
+      }
+    },
+    "Snapshot": {
+      "type": "object",
+      "required": ["type", "t", "tracks"],
+      "properties": {
+        "type": { "const": "snapshot" },
+        "t": { "$ref": "#/$defs/Timestamp" },
+        "tracks": { "type": "array", "items": { "$ref": "#/$defs/Track" } }
+      },
+      "additionalProperties": false
+    },
+    "Delta": {
+      "type": "object",
+      "required": ["type", "t", "upsert", "remove"],
+      "properties": {
+        "type": { "const": "delta" },
+        "t": { "$ref": "#/$defs/Timestamp" },
+        "upsert": { "type": "array", "items": { "$ref": "#/$defs/Track" } },
+        "remove": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    },
+    "Event": {
+      "type": "object",
+      "required": ["type", "id", "t", "kind", "obj", "layer", "text"],
+      "properties": {
+        "type": { "const": "event" },
+        "id": { "type": "string" },
+        "t": { "$ref": "#/$defs/Timestamp" },
+        "kind": { "enum": ["threat", "new", "info"] },
+        "obj": { "type": "string" },
+        "layer": { "enum": ["surface", "subsurface", "air", "ground"] },
+        "text": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "Btr": {
+      "type": "object",
+      "required": ["type", "t", "row_s", "rows"],
+      "properties": {
+        "type": { "const": "btr" },
+        "t": { "$ref": "#/$defs/Timestamp" },
+        "row_s": { "type": "number" },
+        "rows": { "type": "array", "items": { "type": "array", "items": { "$ref": "#/$defs/Intensity" } } }
+      },
+      "additionalProperties": false
+    },
+    "Doppler": {
+      "type": "object",
+      "required": ["type", "t", "id", "cols"],
+      "properties": {
+        "type": { "const": "doppler" },
+        "t": { "$ref": "#/$defs/Timestamp" },
+        "id": { "type": "string" },
+        "history": { "type": "boolean" },
+        "cols": { "type": "array", "items": { "type": "array", "items": { "$ref": "#/$defs/Intensity" } } }
+      },
+      "additionalProperties": false
+    },
+    "Lofar": {
+      "type": "object",
+      "required": ["type", "t", "id", "rows"],
+      "properties": {
+        "type": { "const": "lofar" },
+        "t": { "$ref": "#/$defs/Timestamp" },
+        "id": { "type": "string" },
+        "history": { "type": "boolean" },
+        "rows": { "type": "array", "items": { "type": "array", "items": { "$ref": "#/$defs/Intensity" } } }
+      },
+      "additionalProperties": false
+    },
+    "Status": {
+      "type": "object",
+      "required": ["type", "t", "paused", "speed"],
+      "properties": {
+        "type": { "const": "status" },
+        "t": { "$ref": "#/$defs/Timestamp" },
+        "paused": { "type": "boolean" },
+        "speed": { "type": "number" }
+      },
+      "additionalProperties": false
+    },
+    "ServerMessage": {
+      "oneOf": [
+        { "$ref": "#/$defs/Hello" },
+        { "$ref": "#/$defs/Snapshot" },
+        { "$ref": "#/$defs/Delta" },
+        { "$ref": "#/$defs/Event" },
+        { "$ref": "#/$defs/Btr" },
+        { "$ref": "#/$defs/Doppler" },
+        { "$ref": "#/$defs/Lofar" },
+        { "$ref": "#/$defs/Status" }
+      ]
+    },
+    "ClientMessage": {
+      "oneOf": [
+        { "type": "object", "required": ["type"], "properties": { "type": { "enum": ["pause", "resume"] } }, "additionalProperties": false },
+        { "type": "object", "required": ["type", "value"], "properties": { "type": { "const": "speed" }, "value": { "type": "number", "minimum": 0.1, "maximum": 60 } }, "additionalProperties": false },
+        { "type": "object", "required": ["type", "id"], "properties": { "type": { "const": "select" }, "id": { "type": ["string", "null"] } }, "additionalProperties": false }
+      ]
+    }
+  }
+}
